@@ -91,11 +91,30 @@ def main():
     parser.add_argument("--summary", action="store_true", help="Display latest price status summary table")
     parser.add_argument("--export-csv", action="store_true", help="Export full historical price logs to CSV")
     parser.add_argument("--export-excel", action="store_true", help="Export full historical price logs to Excel (.xlsx)")
+    parser.add_argument("--test-alert", action="store_true", help="Send a test notification to configured Discord/Telegram webhooks")
     
     args = parser.parse_args()
     storage = StorageManager()
 
-    if args.summary:
+    if args.test_alert:
+        print_banner()
+        notifier = Notifier()
+        test_event = AlertEvent(
+            product_id="test-demo",
+            product_name="Sony WH-1000XM5 Premium Noise Canceling Headphones",
+            url="https://www.amazon.com/dp/B09XS7JWHH",
+            old_price=399.99,
+            new_price=278.00,
+            target_price=299.99,
+            discount_pct=30.5
+        )
+        console.print("[cyan]Dispatching test alert notification...[/cyan]")
+        sent = asyncio.run(notifier.send_alert(test_event))
+        if sent:
+            console.print("[bold green]✓ Test alert successfully delivered![/bold green]")
+        else:
+            console.print("[bold yellow]⚠ No alert sent. Ensure DISCORD_WEBHOOK_URL or TELEGRAM credentials are set in .env[/bold yellow]")
+    elif args.summary:
         print_banner()
         display_summary_table(storage.get_product_summary())
     elif args.export_csv:
@@ -109,3 +128,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
