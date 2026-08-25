@@ -1,0 +1,52 @@
+name: DealRadar Cloud Engine
+
+on:
+  schedule:
+    # Runs every 6 hours automatically in the cloud
+    - cron: '0 */6 * * *'
+  workflow_dispatch: # Allows 1-click manual cloud trigger from GitHub UI
+  push:
+    branches: [ main ]
+
+jobs:
+  monitor-and-report:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 📥 Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: ⚡ Install uv (Fast Python Package Manager)
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: 🐍 Set up Python
+        run: uv python install 3.12
+
+      - name: 📦 Install Project Dependencies
+        run: uv sync --frozen || uv sync
+
+      - name: 🌐 Install Playwright Chromium Engine
+        run: uv run playwright install --with-deps chromium
+
+      - name: 🚀 Execute Live Cloud Price Scan
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          HEADLESS: "true"
+        run: |
+          uv run python main.py
+
+      - name: 📊 Generate Excel & CSV Export Artifacts
+        run: |
+          uv run python main.py --export-excel
+          uv run python main.py --export-csv
+
+      - name: 📁 Upload Downloadable Excel/CSV Report Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-price-reports
+          path: data/exports/
+          retention-days: 30
